@@ -67,6 +67,8 @@ function LoginPageContent() {
   const qc = useQueryClient();
   const { t } = useT("auth");
   const googleClientId = useConfigStore((state) => state.googleClientId);
+  const microsoftClientId = useConfigStore((state) => state.microsoftClientId);
+  const microsoftTenantId = useConfigStore((state) => state.microsoftTenantId);
   const allowPrivateCliCallback = useConfigStore(
     (state) => state.allowPrivateCliCallback,
   );
@@ -276,6 +278,16 @@ function LoginPageContent() {
         googleClientId
           ? {
               clientId: googleClientId,
+              redirectUri: `${window.location.origin}/auth/callback`,
+              statePayload: googleStatePayload,
+            }
+          : undefined
+      }
+      microsoft={
+        microsoftClientId && microsoftTenantId
+          ? {
+              clientId: microsoftClientId,
+              tenantId: microsoftTenantId,
               redirectUri: `${window.location.origin}/auth/callback`,
               statePayload: googleStatePayload,
             }

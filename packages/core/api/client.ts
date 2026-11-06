@@ -1556,6 +1556,13 @@ export class ApiClient {
     });
   }
 
+  async microsoftLogin(code: string, redirectUri: string): Promise<LoginResponse> {
+    return this.fetch("/auth/microsoft", {
+      method: "POST",
+      body: JSON.stringify({ code, redirect_uri: redirectUri }),
+    });
+  }
+
   async logout(): Promise<void> {
     await this.fetch("/auth/logout", { method: "POST" });
   }

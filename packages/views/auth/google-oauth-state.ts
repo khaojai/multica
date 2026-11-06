@@ -1,4 +1,6 @@
 export interface GoogleOAuthStateMetadata {
+  /** Identity provider that started the flow. Absent means Google. */
+  provider?: "microsoft";
   platform?: "desktop";
   desktopNonce?: string;
   next?: string;
@@ -45,6 +47,9 @@ function isStoredState(value: unknown): value is StoredGoogleOAuthState {
     return false;
   }
   if (typeof candidate.createdAt !== "number" || !Number.isFinite(candidate.createdAt)) {
+    return false;
+  }
+  if (candidate.provider !== undefined && candidate.provider !== "microsoft") {
     return false;
   }
   if (candidate.platform !== undefined && candidate.platform !== "desktop") {
@@ -110,6 +115,7 @@ export function createGoogleOAuthState(
   const entry: StoredGoogleOAuthState = {
     state,
     createdAt: now,
+    ...(metadata.provider !== undefined ? { provider: metadata.provider } : {}),
     ...(metadata.platform !== undefined ? { platform: metadata.platform } : {}),
     ...(metadata.desktopNonce !== undefined
       ? { desktopNonce: metadata.desktopNonce }

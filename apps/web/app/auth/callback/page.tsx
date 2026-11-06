@@ -51,6 +51,7 @@ function CallbackContent() {
   const searchParams = useSearchParams();
   const qc = useQueryClient();
   const loginWithGoogle = useAuthStore((s) => s.loginWithGoogle);
+  const loginWithMicrosoft = useAuthStore((s) => s.loginWithMicrosoft);
   const allowPrivateCliCallback = useConfigStore(
     (s) => s.allowPrivateCliCallback,
   );
@@ -117,6 +118,10 @@ function CallbackContent() {
       return;
     }
 
+    const isMicrosoft = oauthState.provider === "microsoft";
+    const exchangeCode = (c: string, uri: string) =>
+      isMicrosoft ? api.microsoftLogin(c, uri) : api.googleLogin(c, uri);
+    const webLogin = isMicrosoft ? loginWithMicrosoft : loginWithGoogle;
     const isDesktop = oauthState.platform === "desktop";
     const desktopNonce = oauthState.desktopNonce;
     const nextUrl = sanitizeNextUrl(oauthState.next ?? null);
@@ -138,8 +143,7 @@ function CallbackContent() {
     if (cliCallback) {
       // CLI login flow: exchange the Google code for a JWT, then require
       // explicit user confirmation showing the callback host before redirecting.
-      api
-        .googleLogin(code, redirectUri)
+      exchangeCode(code, redirectUri)
         .then(({ token, user }) => {
           setPendingCliAuth({
             token,
@@ -154,8 +158,7 @@ function CallbackContent() {
         });
     } else if (isDesktop) {
       // Desktop flow: exchange code for token, then redirect via deep link
-      api
-        .googleLogin(code, redirectUri)
+      exchangeCode(code, redirectUri)
         .then(({ token }) => {
           setDesktopHandoff({ token, nonce: desktopNonce });
           window.location.href = buildDesktopCallbackUrl(token, desktopNonce);
@@ -166,7 +169,7 @@ function CallbackContent() {
         });
     } else {
       // Normal web flow
-      loginWithGoogle(code, redirectUri)
+      webLogin(code, redirectUri)
         .then(async (loggedInUser) => {
           const wsList = await api.listWorkspaces();
           qc.setQueryData(workspaceKeys.list(), wsList);
@@ -219,6 +222,7 @@ function CallbackContent() {
   }, [
     searchParams,
     loginWithGoogle,
+    loginWithMicrosoft,
     router,
     qc,
     allowPrivateCliCallback,

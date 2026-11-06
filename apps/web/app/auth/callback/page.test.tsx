@@ -16,6 +16,7 @@ const {
   mockRouter,
   mockSearchParams,
   mockLoginWithGoogle,
+  mockLoginWithMicrosoft,
   mockListWorkspaces,
   mockListMyInvitations,
   mockSetQueryData,
@@ -28,6 +29,7 @@ const {
     mockRouter: { push: mockPush },
     mockSearchParams: new URLSearchParams(),
     mockLoginWithGoogle: vi.fn(),
+    mockLoginWithMicrosoft: vi.fn(),
     mockListWorkspaces: vi.fn(),
     mockListMyInvitations: vi.fn(),
     mockSetQueryData,
@@ -88,7 +90,10 @@ vi.mock("@multica/core/auth", async () => {
   return {
     ...actual,
     useAuthStore: (selector: (s: unknown) => unknown) =>
-      selector({ loginWithGoogle: mockLoginWithGoogle }),
+      selector({
+        loginWithGoogle: mockLoginWithGoogle,
+        loginWithMicrosoft: mockLoginWithMicrosoft,
+      }),
   };
 });
 
@@ -109,6 +114,7 @@ vi.mock("@multica/core/api", async () => {
       listWorkspaces: mockListWorkspaces,
       listMyInvitations: mockListMyInvitations,
       googleLogin: vi.fn(),
+      microsoftLogin: vi.fn(),
     },
   };
 });
@@ -193,6 +199,52 @@ describe("CallbackPage", () => {
       expect(mockPush).not.toHaveBeenCalled();
     },
   );
+
+  it("routes a Microsoft-bound state to the Microsoft login", async () => {
+    mockLoginWithMicrosoft.mockResolvedValue(makeUser());
+    seedOAuthState({ provider: "microsoft" });
+
+    renderCallback();
+
+    await waitFor(() => {
+      expect(mockLoginWithMicrosoft).toHaveBeenCalledWith(
+        "test-code",
+        expect.stringContaining("/auth/callback"),
+      );
+    });
+    expect(mockLoginWithGoogle).not.toHaveBeenCalled();
+  });
+
+  it("exchanges a Microsoft CLI login through /auth/microsoft", async () => {
+    const { api: mockedApi } = await import("@multica/core/api");
+    vi.mocked(mockedApi.microsoftLogin).mockRejectedValue(
+      new ApiError("English fallback", 403, "Forbidden", {
+        code: "signup_prohibited",
+      }),
+    );
+    seedOAuthState({
+      provider: "microsoft",
+      cliCallback: "http://127.0.0.1:46233/callback",
+    });
+
+    renderCallback();
+
+    await waitFor(() =>
+      expect(mockedApi.microsoftLogin).toHaveBeenCalledTimes(1),
+    );
+    expect(mockedApi.googleLogin).not.toHaveBeenCalled();
+  });
+
+  it("rejects the pre-v0.17 plaintext provider:microsoft state", async () => {
+    mockSearchParams.set("state", "provider:microsoft");
+
+    renderCallback("en");
+
+    expect(
+      await screen.findByText(/session state is missing or expired/i),
+    ).toBeInTheDocument();
+    expect(mockLoginWithMicrosoft).not.toHaveBeenCalled();
+  });
 
   it("renders callback errors in the selected locale", async () => {
     mockSearchParams.delete("code");

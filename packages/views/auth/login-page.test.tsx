@@ -447,6 +447,57 @@ describe("LoginPage", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the Microsoft button only when the microsoft prop is provided", () => {
+    const { unmount } = renderWithI18n(
+      <LoginPage
+        onSuccess={onSuccess}
+        microsoft={{
+          clientId: "ms-123",
+          tenantId: "tenant-1",
+          redirectUri: "http://localhost/cb",
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: /continue with microsoft/i }),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderWithI18n(<LoginPage onSuccess={onSuccess} />);
+    expect(
+      screen.queryByRole("button", { name: /continue with microsoft/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("binds an opaque CSRF state to the Microsoft provider when starting Microsoft OAuth", async () => {
+    renderWithI18n(
+      <LoginPage
+        onSuccess={onSuccess}
+        microsoft={{
+          clientId: "ms-123",
+          tenantId: "tenant-1",
+          redirectUri: "http://localhost/auth/callback",
+          statePayload: { next: "/invite/abc" },
+        }}
+      />,
+    );
+
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: /continue with microsoft/i }),
+    );
+
+    const redirectUrl = new URL(window.location.href);
+    expect(redirectUrl.origin).toBe("https://login.microsoftonline.com");
+    expect(redirectUrl.pathname).toBe("/tenant-1/oauth2/v2.0/authorize");
+    const stateParam = redirectUrl.searchParams.get("state");
+    expect(stateParam).toMatch(/^[0-9a-f]{48}$/);
+    expect(consumeGoogleOAuthState(stateParam)).toMatchObject({
+      provider: "microsoft",
+      next: "/invite/abc",
+    });
+  });
+
   it("stores CSRF state and sensitive metadata in sessionStorage when starting Google OAuth", async () => {
     renderWithI18n(
       <LoginPage

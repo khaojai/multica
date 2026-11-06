@@ -1804,6 +1804,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	// Public because the CLI has no credential yet; redeeming also needs the
 	// PKCE verifier only that CLI holds.
 	r.With(authVerifyRL).Post("/auth/cli-login", h.ExchangeCLILoginCode)
+	r.With(authRL).Post("/auth/microsoft", h.MicrosoftLogin)
 	r.Post("/auth/logout", h.Logout)
 
 	// Public API
